@@ -22,11 +22,11 @@
   body{margin:0;background:var(--bg);color:var(--text)}
   #app{display:flex;gap:16px;align-items:stretch;min-height:100vh;padding:16px}
   .card{background:var(--panel);border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
-  #controls{width:350px;padding:16px;display:flex;flex-direction:column;gap:12px}
+  #controls{width:360px;padding:16px;display:flex;flex-direction:column;gap:12px}
   #controls h2{margin:.2rem 0 .8rem 0;font-weight:700}
-  .row{display:grid;grid-template-columns:1fr 100px;align-items:center;gap:10px}
+  .row{display:grid;grid-template-columns:1fr 120px;align-items:center;gap:10px}
   .row input[type="range"]{width:100%}
-  .row input[type="number"]{width:100px;background:#1b1c1f;border:1px solid #3a3d44;color:var(--text);border-radius:8px;padding:6px}
+  .row input[type="number"], .row select{width:120px;background:#1b1c1f;border:1px solid #3a3d44;color:var(--text);border-radius:8px;padding:6px}
   .row .val{font-variant-numeric:tabular-nums;color:var(--muted)}
   .btns{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
   button{background:#2f3238;border:1px solid #444852;color:var(--text);padding:8px 12px;border-radius:10px;cursor:pointer}
@@ -59,6 +59,8 @@
   .legend-dot{width:10px;height:10px;border-radius:9999px;display:inline-block}
   .dot-rhr{background:var(--blue)}
   .dot-thr{background:var(--pink)}
+  .file-row{display:none;grid-template-columns:1fr 120px;align-items:center;gap:10px}
+  .info{display:none}
   @media (max-width: 980px){#app{flex-direction:column}#controls{width:auto}}
 </style>
 </head>
@@ -66,6 +68,26 @@
 <div id="app">
   <section id="controls" class="card">
     <h2>Heart Rate Trend Simulation</h2>
+
+    <div class="row">
+      <label>Data source</label>
+      <select id="mode">
+        <option value="synthetic">Synthetic (simulated)</option>
+        <option value="csv">CSV upload</option>
+      </select>
+    </div>
+
+    <div class="file-row" id="csvRow">
+      <label>CSV file</label>
+      <input id="csvFile" type="file" accept=".csv,text/csv" />
+    </div>
+    <div id="csvHelp" class="small muted info">Accepted headers: <code>dRHR,dTHR</code> (optional <code>date</code>) or raw: <code>RHR_morning,THR_fixedload,RHR_baseline_21d,THR_baseline_21d</code>. Values are in bpm.</div>
+    <div id="csvInfo" class="small info"></div>
+    <div class="btns info" id="csvBtns">
+      <button id="calib">⚙️ Auto‑calibrate to CSV</button>
+      <button id="clearCsv">🧹 Clear CSV</button>
+    </div>
+
     <div class="row">
       <label>Presets</label>
       <select id="preset">
@@ -195,8 +217,18 @@
   const points = [];
   const histX=[], histY=[]; // time series history
   let running=false, timer=null;
+  let mode='synthetic';
+  let csvData=[], csvIndex=0;
 
   const els = {
+    // controls & info
+    mode: document.getElementById('mode'),
+    csvRow: document.getElementById('csvRow'),
+    csvFile: document.getElementById('csvFile'),
+    csvHelp: document.getElementById('csvHelp'),
+    csvInfo: document.getElementById('csvInfo'),
+    csvBtns: document.getElementById('csvBtns'),
+
     grid:  document.getElementById('grid'),
     ticks: document.getElementById('ticks'),
     thresholds: document.getElementById('thresholds'),
@@ -226,7 +258,9 @@
     start: document.getElementById('start'),
     pause: document.getElementById('pause'),
     reset: document.getElementById('reset'),
-    snap: document.getElementById('snap')
+    snap: document.getElementById('snap'),
+    calib: document.getElementById('calib'),
+    clearCsv: document.getElementById('clearCsv'),
   };
 
   function bindVal(id,lab){
@@ -241,6 +275,7 @@
   const bpm2px = v => v*pxPerBpm;
   const x2px = x => CX + bpm2px(x);
   const y2px = y => CY - bpm2px(y);
+  const clampBpm = v => Math.max(-bpmRange, Math.min(bpmRange, v));
 
   function drawGrid(){
     const g = els.grid; g.innerHTML='';
@@ -307,7 +342,7 @@
 
   function pushPoint(x,y){
     const {zone,q} = classify(x,y);
-    const cx=x2px(x), cy=y2px(y);
+    const cx=x2px(clampBpm(x)), cy=y2px(clampBpm(y));
     const color = zone==='green' ? '#22c55e' : (zone==='yellow' ? '#facc15' : '#ff4d4f');
     const dot = circle(cx,cy,4.0,color,.85);
     dot.dataset.zone=zone;
@@ -325,13 +360,30 @@
     while(points.length>nmax){ const d = points.shift(); d.remove(); }
   }
 
-  function step(){
+  function stepSynthetic(){
     const rate = +els.rate.value;
     const perTick = Math.max(0, Math.round(rate/10));
     for(let i=0;i<perTick;i++){
       const [x,y]=sampleBivariate(+els.mux.value, +els.muy.value, +els.sigx.value, +els.sigy.value, +els.rho.value);
-      pushPoint(Math.max(-bpmRange, Math.min(bpmRange, x)), Math.max(-bpmRange, Math.min(bpmRange, y)));
+      pushPoint(x, y);
     }
+  }
+
+  function stepCSV(){
+    if(!csvData.length) return;
+    const rate = +els.rate.value;
+    const perTick = Math.max(1, Math.round(rate/10) || 1);
+    for(let i=0;i<perTick && csvIndex < csvData.length; i++){
+      const p = csvData[csvIndex++];
+      pushPoint(p.x, p.y);
+    }
+    if(csvIndex >= csvData.length){ stop(); }
+  }
+
+  function stop(){ running=false; if(timer) clearInterval(timer); timer=null; }
+
+  function step(){
+    if(mode==='synthetic') stepSynthetic(); else stepCSV();
     for(const d of points){
       const a=(+d.dataset.age)+1; d.dataset.age=a;
       const op=Math.max(.12, .9 - a*0.02);
@@ -418,14 +470,86 @@
     els.reco.textContent = rec;
   }
 
+  // --- CSV handling ---
+  els.mode.addEventListener('change', ()=>{
+    mode = els.mode.value;
+    const onCsv = mode==='csv';
+    els.csvRow.style.display = onCsv? 'grid':'none';
+    els.csvHelp.style.display = onCsv? 'block':'none';
+    els.csvInfo.style.display = (onCsv && csvData.length)? 'block':'none';
+    els.csvBtns.style.display = (onCsv && csvData.length)? 'flex':'none';
+    stop();
+  });
+
+  els.csvFile.addEventListener('change', async (e)=>{
+    const file = e.target.files && e.target.files[0];
+    if(!file) return;
+    const text = await file.text();
+    const parsed = parseCSV(text);
+    csvData = parsed.rows;
+    csvIndex = 0;
+    // Clear visuals
+    resetVisuals();
+    els.csvInfo.textContent = csvData.length ? `Loaded ${csvData.length} rows (${parsed.kind}).` : 'No valid rows found.';
+    els.csvInfo.style.display = 'block';
+    els.csvBtns.style.display = csvData.length ? 'flex':'none';
+  });
+
+  els.calib.addEventListener('click', ()=>{
+    if(!csvData.length) return;
+    const xs = csvData.map(r=>r.x), ys = csvData.map(r=>r.y);
+    const m = a=> a.reduce((s,v)=>s+v,0)/a.length;
+    const mx=m(xs), my=m(ys);
+    const sd=(a,mu)=> Math.sqrt(a.reduce((s,v)=> s+(v-mu)*(v-mu),0)/a.length) || 0.5;
+    const sx=sd(xs,mx), sy=sd(ys,my);
+    let num=0; for(let i=0;i<xs.length;i++) num+=(xs[i]-mx)*(ys[i]-my);
+    const rho = (sx>0 && sy>0)? Math.max(-0.95, Math.min(0.95, num/(xs.length*sx*sy))) : 0;
+    // Radii percentiles
+    const radii = xs.map((x,i)=> Math.hypot(x, ys[i])).sort((a,b)=>a-b);
+    const pct = p=> radii[Math.floor(p*(radii.length-1))] || 5;
+    const inner = Math.max(2, Math.min(8, +pct(0.60).toFixed(1)));
+    const outer = Math.max(8, Math.min(15, +pct(0.85).toFixed(1)));
+    set('mux', +mx.toFixed(2)); set('muy', +my.toFixed(2));
+    set('sigx', +sx.toFixed(2)); set('sigy', +sy.toFixed(2)); set('rho', +rho.toFixed(2));
+    set('inner', inner); set('outer', outer);
+  });
+
+  els.clearCsv.addEventListener('click', ()=>{
+    csvData=[]; csvIndex=0; els.csvFile.value=''; els.csvInfo.textContent='';
+    els.csvInfo.style.display='none'; els.csvBtns.style.display='none';
+    resetVisuals();
+  });
+
+  function parseCSV(text){
+    const clean = text.replace(/\ufeff/g,'').replace(/\r/g,'').trim();
+    const lines = clean.split('\n').filter(l=>l.trim().length);
+    if(!lines.length) return {rows:[], kind:'empty'};
+    const headers = lines[0].split(',').map(h=> h.trim().toLowerCase());
+    const map = Object.fromEntries(headers.map((h,i)=>[h,i]));
+    const hasD = map['drhr']!==undefined && map['dthr']!==undefined;
+    const hasRaw = map['rhr_morning']!==undefined && map['thr_fixedload']!==undefined && map['rhr_baseline_21d']!==undefined && map['thr_baseline_21d']!==undefined;
+    const rows=[];
+    for(let i=1;i<lines.length;i++){
+      const parts = lines[i].split(',');
+      const getf = (k)=>{ const v = parts[map[k]]; const n = parseFloat(v); return Number.isFinite(n)? n : NaN; };
+      if(hasD){
+        const x = getf('drhr'); const y = getf('dthr');
+        if(Number.isFinite(x) && Number.isFinite(y)) rows.push({x,y});
+      } else if(hasRaw){
+        const rhr = getf('rhr_morning'), thr=getf('thr_fixedload'), rhrb=getf('rhr_baseline_21d'), thrb=getf('thr_baseline_21d');
+        const x = rhr - rhrb; const y = thr - thrb;
+        if(Number.isFinite(x) && Number.isFinite(y)) rows.push({x,y});
+      }
+    }
+    const kind = hasD? 'deltas (dRHR,dTHR)' : hasRaw? 'raw (computed deltas)' : 'unknown header';
+    return {rows, kind};
+  }
+
+  // --- Controls ---
   document.getElementById('start').onclick=()=>{ if(running) return; running=true; timer=setInterval(step,100); };
-  document.getElementById('pause').onclick=()=>{ running=false; if(timer) clearInterval(timer); timer=null; };
-  document.getElementById('reset').onclick=()=>{
-    running=false; if(timer) clearInterval(timer); timer=null;
-    points.splice(0,points.length); document.getElementById('points').innerHTML='';
-    histX.length=0; histY.length=0; updateCounts(); els.quadText.textContent='—'; els.reco.textContent='—';
-    renderTS(); renderZone();
-  };
+  document.getElementById('pause').onclick=()=> stop();
+  document.getElementById('reset').onclick=()=>{ stop(); resetVisuals(); csvIndex=0; };
+
   document.getElementById('snap').onclick=()=>{
     let csv="dRHR,dTHR,zone\n";
     for(const d of points){
@@ -449,6 +573,12 @@
 
   function setParams(mx,my,sx,sy,r){ set('mux',mx); set('muy',my); set('sigx',sx); set('sigy',sy); set('rho',r); }
   function set(id,val){ const el=document.getElementById(id); el.value=val; el.dispatchEvent(new Event('input')); }
+
+  function resetVisuals(){
+    points.splice(0,points.length); els.points.innerHTML='';
+    histX.length=0; histY.length=0; updateCounts(); els.quadText.textContent='—'; els.reco.textContent='—';
+    renderTS(); renderZone();
+  }
 
   function seed(n=120){ for(let i=0;i<n;i++){ const [x,y]=sampleBivariate(0,0,2,2,0.25); pushPoint(x,y);} updateCounts(); renderTS(); renderZone(); }
 
