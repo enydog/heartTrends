@@ -5,63 +5,287 @@
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>ΔRHR vs ΔTHR Simulation — Fatigue Traffic Light</title>
 <style>
-  :root{
-    --bg:#1f2023;           /* dark gray background */
-    --panel:#25272c;        /* controls panel */
-    --text:#eaeaec;
-    --muted:#a9acb3;
-    --green:#22c55e;
-    --yellow:#facc15;
-    --red:#ff4d4f;
-    --grid:#3a3d44;
-    --dash:#646872;
-    --blue:#60a5fa;  /* RHR line */
-    --pink:#f472b6;  /* THR line */
+  :root {
+    --bg: #1f2023; /* dark gray background */
+    --panel: #25272c; /* controls panel */
+    --text: #eaeaec;
+    --muted: #a9acb3;
+    --green: #22c55e;
+    --yellow: #facc15;
+    --red: #ff4d4f;
+    --grid: #3a3d44;
+    --dash: #646872;
+    --blue: #60a5fa; /* RHR line */
+    --pink: #f472b6; /* THR line */
   }
-  *{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial,sans-serif}
-  body{margin:0;background:var(--bg);color:var(--text)}
-  #app{display:flex;gap:16px;align-items:stretch;min-height:100vh;padding:16px}
-  .card{background:var(--panel);border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
-  #controls{width:360px;padding:16px;display:flex;flex-direction:column;gap:12px}
-  #controls h2{margin:.2rem 0 .8rem 0;font-weight:700}
-  .row{display:grid;grid-template-columns:1fr 120px;align-items:center;gap:10px}
-  .row input[type="range"]{width:100%}
-  .row input[type="number"], .row select{width:120px;background:#1b1c1f;border:1px solid #3a3d44;color:var(--text);border-radius:8px;padding:6px}
-  .row .val{font-variant-numeric:tabular-nums;color:var(--muted)}
-  .btns{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
-  button{background:#2f3238;border:1px solid #444852;color:var(--text);padding:8px 12px;border-radius:10px;cursor:pointer}
-  button:hover{background:#373b42}
-  select{background:#1b1c1f;border:1px solid #3a3d44;color:var(--text);border-radius:8px;padding:6px}
-  .badge{display:inline-flex;gap:6px;align-items:center;padding:6px 10px;border-radius:9999px;font-size:12px}
-  .b-green{background:color-mix(in lab, var(--green) 25%, transparent);border:1px solid color-mix(in lab, var(--green) 55%, #000)}
-  .b-yellow{background:color-mix(in lab, var(--yellow) 25%, transparent);border:1px solid color-mix(in lab, var(--yellow) 55%, #000)}
-  .b-red{background:color-mix(in lab, var(--red) 25%, transparent);border:1px solid color-mix(in lab, var(--red) 55%, #000)}
-  .muted{color:var(--muted);font-size:12px}
-  #viz{flex:1;display:flex;flex-direction:column;gap:10px;padding:12px}
-  #legend{display:flex;gap:10px;flex-wrap:wrap}
-  .subtitle{color:var(--muted);font-size:12px;margin-top:-6px}
-  svg{width:100%;height:100%;background:var(--bg);border-radius:14px}
-  .tick{font-size:11px;fill:#c7cad1}
-  .axis-label{fill:#cfd2d9;font-weight:700;font-size:12px}
-  .zone-label{fill:#d6d8de;font-size:12px;font-weight:700}
-  .footer{margin-top:6px;color:#aab0bb;font-size:12px}
-  .small{font-size:11px}
-  .kbd{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;background:#1b1c1f;border:1px solid #343841;border-radius:6px;padding:1px 6px}
-  .grid-line{stroke:var(--grid);stroke-width:.8}
-  .zero-line{stroke:#9aa0ab;stroke-width:1.1}
-  .dash-line{stroke:var(--dash);stroke-width:1.1;stroke-dasharray:4 4}
+
+  * {
+    box-sizing: border-box;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  #app {
+    display: flex;
+    gap: 16px;
+    align-items: stretch;
+    min-height: 100vh;
+    padding: 16px;
+  }
+
+  .card {
+    background: var(--panel);
+    border-radius: 14px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  }
+
+  #controls {
+    width: 360px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  #controls h2 {
+    margin: .2rem 0 .8rem 0;
+    font-weight: 700;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 1fr 120px;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .row label,
+  .row select {
+    font-size: 12px; /* Cambiado a 22px */
+  }
+
+  .row input[type="range"] {
+    width: 100%;
+  }
+
+  .row input[type="number"],
+  .row select {
+    width: 120px;
+    background: #1b1c1f;
+    border: 1px solid #3a3d44;
+    color: var(--text);
+    border-radius: 8px;
+    padding: 6px;
+  }
+
+  .row .val {
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  .btns {
+    display: flex;
+    gap: 8px;
+    margin-top: 6px;
+    flex-wrap: wrap;
+  }
+
+  button {
+    background: #2f3238;
+    border: 1px solid #444852;
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+
+  button:hover {
+    background: #373b42;
+  }
+
+  select {
+    background: #1b1c1f;
+    border: 1px solid #3a3d44;
+    color: var(--text);
+    border-radius: 8px;
+    padding: 6px;
+  }
+
+  .badge {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    padding: 6px 10px;
+    border-radius: 9999px;
+    font-size: 12px;
+  }
+
+  .b-green {
+    background: color-mix(in lab, var(--green) 25%, transparent);
+    border: 1px solid color-mix(in lab, var(--green) 55%, #000);
+  }
+
+  .b-yellow {
+    background: color-mix(in lab, var(--yellow) 25%, transparent);
+    border: 1px solid color-mix(in lab, var(--yellow) 55%, #000);
+  }
+
+  .b-red {
+    background: color-mix(in lab, var(--red) 25%, transparent);
+    border: 1px solid color-mix(in lab, var(--red) 55%, #000);
+  }
+
+  .muted {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  #viz {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+  }
+
+  #legend {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: -6px;
+  }
+
+  svg {
+    width: 100%;
+    height: 100%;
+    background: var(--bg);
+    border-radius: 14px;
+  }
+
+  .tick {
+    font-size: 11px;
+    fill: #c7cad1;
+  }
+
+  .axis-label {
+    fill: #cfd2d9;
+    font-weight: 700;
+    font-size: 12px;
+  }
+
+  .zone-label {
+    fill: #d6d8de;
+    font-size: 22px; /* Letra de los nombres de las zonas del gráfico */
+    font-weight: 700;
+  }
+  .footer {
+    margin-top: 6px;
+    color: #aab0bb;
+    font-size: 12px;
+  }
+
+  .small {
+    font-size: 11px;
+  }
+
+  .kbd {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    background: #1b1c1f;
+    border: 1px solid #343841;
+    border-radius: 6px;
+    padding: 1px 6px;
+  }
+
+  .grid-line {
+    stroke: var(--grid);
+    stroke-width: .8;
+  }
+
+  .zero-line {
+    stroke: #9aa0ab;
+    stroke-width: 1.1;
+  }
+
+  .dash-line {
+    stroke: var(--dash);
+    stroke-width: 1.1;
+    stroke-dasharray: 4 4;
+  }
+
   /* time-series styles */
-  .ts-grid{stroke:var(--grid);stroke-width:.8}
-  .ts-ax{stroke:#9aa0ab;stroke-width:1.1}
-  .ts-th{stroke:var(--dash);stroke-width:1.1;stroke-dasharray:4 4}
-  .line-rhr{fill:none;stroke:var(--blue);stroke-width:2}
-  .line-thr{fill:none;stroke:var(--pink);stroke-width:2}
-  .legend-dot{width:10px;height:10px;border-radius:9999px;display:inline-block}
-  .dot-rhr{background:var(--blue)}
-  .dot-thr{background:var(--pink)}
-  .file-row{display:none;grid-template-columns:1fr 120px;align-items:center;gap:10px}
-  .info{display:none}
-  @media (max-width: 980px){#app{flex-direction:column}#controls{width:auto}}
+  .ts-grid {
+    stroke: var(--grid);
+    stroke-width: .8;
+  }
+
+  .ts-ax {
+    stroke: #9aa0ab;
+    stroke-width: 1.1;
+  }
+
+  .ts-th {
+    stroke: var(--dash);
+    stroke-width: 1.1;
+    stroke-dasharray: 4 4;
+  }
+
+  .line-rhr {
+    fill: none;
+    stroke: var(--blue);
+    stroke-width: 2;
+  }
+
+  .line-thr {
+    fill: none;
+    stroke: var(--pink);
+    stroke-width: 2;
+  }
+
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    display: inline-block;
+  }
+
+  .dot-rhr {
+    background: var(--blue);
+  }
+
+  .dot-thr {
+    background: var(--pink);
+  }
+
+  .file-row {
+    display: none;
+    grid-template-columns: 1fr 120px;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .info {
+    display: none;
+  }
+
+  @media (max-width: 980px) {
+    #app {
+      flex-direction: column;
+    }
+
+    #controls {
+      width: auto;
+    }
+  }
 </style>
 </head>
 <body>
