@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>ΔRHR vs ΔTHR Simulation — Fatigue Traffic Light</title>
+<style>
+  :root{
+    --bg:#1f2023;           /* dark gray background */
+    --panel:#25272c;        /* controls panel */
+    --text:#eaeaec;
+    --muted:#a9acb3;
+    --green:#22c55e;
+    --yellow:#facc15;
+    --red:#ff4d4f;
+    --grid:#3a3d44;
+    --dash:#646872;
+    --blue:#60a5fa;  /* RHR line */
+    --pink:#f472b6;  /* THR line */
+  }
+  *{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial,sans-serif}
+  body{margin:0;background:var(--bg);color:var(--text)}
+  #app{display:flex;gap:16px;align-items:stretch;min-height:100vh;padding:16px}
+  .card{background:var(--panel);border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+  #controls{width:350px;padding:16px;display:flex;flex-direction:column;gap:12px}
+  #controls h2{margin:.2rem 0 .8rem 0;font-weight:700}
+  .row{display:grid;grid-template-columns:1fr 100px;align-items:center;gap:10px}
+  .row input[type="range"]{width:100%}
+  .row input[type="number"]{width:100px;background:#1b1c1f;border:1px solid #3a3d44;color:var(--text);border-radius:8px;padding:6px}
+  .row .val{font-variant-numeric:tabular-nums;color:var(--muted)}
+  .btns{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+  button{background:#2f3238;border:1px solid #444852;color:var(--text);padding:8px 12px;border-radius:10px;cursor:pointer}
+  button:hover{background:#373b42}
+  select{background:#1b1c1f;border:1px solid #3a3d44;color:var(--text);border-radius:8px;padding:6px}
+  .badge{display:inline-flex;gap:6px;align-items:center;padding:6px 10px;border-radius:9999px;font-size:12px}
+  .b-green{background:color-mix(in lab, var(--green) 25%, transparent);border:1px solid color-mix(in lab, var(--green) 55%, #000)}
+  .b-yellow{background:color-mix(in lab, var(--yellow) 25%, transparent);border:1px solid color-mix(in lab, var(--yellow) 55%, #000)}
+  .b-red{background:color-mix(in lab, var(--red) 25%, transparent);border:1px solid color-mix(in lab, var(--red) 55%, #000)}
+  .muted{color:var(--muted);font-size:12px}
+  #viz{flex:1;display:flex;flex-direction:column;gap:10px;padding:12px}
+  #legend{display:flex;gap:10px;flex-wrap:wrap}
+  .subtitle{color:var(--muted);font-size:12px;margin-top:-6px}
+  svg{width:100%;height:100%;background:var(--bg);border-radius:14px}
+  .tick{font-size:11px;fill:#c7cad1}
+  .axis-label{fill:#cfd2d9;font-weight:700;font-size:12px}
+  .zone-label{fill:#d6d8de;font-size:12px;font-weight:700}
+  .footer{margin-top:6px;color:#aab0bb;font-size:12px}
+  .small{font-size:11px}
+  .kbd{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;background:#1b1c1f;border:1px solid #343841;border-radius:6px;padding:1px 6px}
+  .grid-line{stroke:var(--grid);stroke-width:.8}
+  .zero-line{stroke:#9aa0ab;stroke-width:1.1}
+  .dash-line{stroke:var(--dash);stroke-width:1.1;stroke-dasharray:4 4}
+  /* time-series styles */
+  .ts-grid{stroke:var(--grid);stroke-width:.8}
+  .ts-ax{stroke:#9aa0ab;stroke-width:1.1}
+  .ts-th{stroke:var(--dash);stroke-width:1.1;stroke-dasharray:4 4}
+  .line-rhr{fill:none;stroke:var(--blue);stroke-width:2}
+  .line-thr{fill:none;stroke:var(--pink);stroke-width:2}
+  .legend-dot{width:10px;height:10px;border-radius:9999px;display:inline-block}
+  .dot-rhr{background:var(--blue)}
+  .dot-thr{background:var(--pink)}
+  @media (max-width: 980px){#app{flex-direction:column}#controls{width:auto}}
+</style>
+</head>
+<body>
+<div id="app">
+  <section id="controls" class="card">
+    <h2>Heart Rate Trend Simulation</h2>
+    <div class="row">
+      <label>Presets</label>
+      <select id="preset">
+        <option value="custom">— Custom —</option>
+        <option value="normal">Normal (green)</option>
+        <option value="shut">Shut it down (↑RHR, ↑THR)</option>
+        <option value="tootired">Too tired (↑RHR, ↓THR)</option>
+        <option value="suppressed">Suppression (↓RHR, ↓THR)</option>
+        <option value="illness">Possible illness (↓RHR, ↑THR)</option>
+      </select>
+    </div>
+
+    <div class="row"><label>Max samples</label>
+      <input id="nmax" type="number" min="50" max="4000" step="50" value="600"/>
+    </div>
+
+    <div class="row"><label>Stream (points/sec)</label>
+      <input id="rate" type="range" min="0" max="30" step="1" value="10"><span class="val" id="rateVal">10</span>
+    </div>
+
+    <div class="row"><label>μ ΔRHR (bpm)</label>
+      <input id="mux" type="range" min="-10" max="10" step="0.5" value="0"><span class="val" id="muxVal">0.0</span>
+    </div>
+    <div class="row"><label>μ ΔTHR (bpm)</label>
+      <input id="muy" type="range" min="-10" max="10" step="0.5" value="0"><span class="val" id="muyVal">0.0</span>
+    </div>
+
+    <div class="row"><label>σ RHR (bpm)</label>
+      <input id="sigx" type="range" min="0.5" max="6" step="0.1" value="2"><span class="val" id="sigxVal">2.0</span>
+    </div>
+    <div class="row"><label>σ THR (bpm)</label>
+      <input id="sigy" type="range" min="0.5" max="6" step="0.1" value="2"><span class="val" id="sigyVal">2.0</span>
+    </div>
+    <div class="row"><label>ρ correlation</label>
+      <input id="rho" type="range" min="-0.95" max="0.95" step="0.05" value="0.25"><span class="val" id="rhoVal">0.25</span>
+    </div>
+
+    <div class="row"><label>Green threshold (± bpm)</label>
+      <input id="inner" type="range" min="2" max="8" step="0.5" value="5"><span class="val" id="innerVal">5.0</span>
+    </div>
+    <div class="row"><label>Caution threshold (± bpm)</label>
+      <input id="outer" type="range" min="8" max="15" step="0.5" value="10"><span class="val" id="outerVal">10.0</span>
+    </div>
+
+    <div class="btns">
+      <button id="start">▶️ Start</button>
+      <button id="pause">⏸️ Pause</button>
+      <button id="reset">♻️ Reset</button>
+      <button id="snap">📥 Export CSV</button>
+    </div>
+
+    <div class="subtitle">
+      <span class="kbd">X</span> = ΔRHR, <span class="kbd">Y</span> = ΔTHR (bpm vs baseline). Green: |Δ| ≤ green threshold; Yellow: ring; Red: outer zone.
+    </div>
+  </section>
+
+  <section id="viz" class="card">
+    <div id="legend">
+      <span class="badge b-green">✅ Green <strong id="cGreen">0</strong></span>
+      <span class="badge b-yellow">⚠️ Yellow <strong id="cYellow">0</strong></span>
+      <span class="badge b-red">🛑 Red <strong id="cRed">0</strong></span>
+      <span class="muted">|</span>
+      <span class="badge" style="background:#22262c;border:1px solid #3a3d44">Total points <strong id="cTotal">0</strong></span>
+    </div>
+    <div class="subtitle">Quadrant classification: <span id="quadText" class="kbd">—</span></div>
+
+    <!-- SCATTER -->
+    <svg id="chart" viewBox="0 0 800 800" aria-label="ΔRHR vs ΔTHR">
+      <defs>
+        <pattern id="hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+          <rect width="12" height="12" fill="transparent"></rect>
+          <rect x="0" y="0" width="4" height="12" fill="#ff4d4f33"></rect>
+        </pattern>
+        <mask id="ringMask">
+          <rect width="100%" height="100%" fill="white"></rect>
+          <circle id="maskInner" cx="400" cy="400" r="120" fill="black"></circle>
+        </mask>
+        <mask id="outerMask">
+          <circle id="maskOuter" cx="400" cy="400" r="200" fill="black"></circle>
+          <rect width="100%" height="100%" fill="white"></rect>
+        </mask>
+      </defs>
+
+      <g id="zones">
+        <rect x="0" y="0" width="800" height="800" fill="url(#hatch)" mask="url(#outerMask)"></rect>
+        <circle id="ringYellow" cx="400" cy="400" r="200" fill="#facc1540" mask="url(#ringMask)"></circle>
+        <circle id="circleGreen" cx="400" cy="400" r="120" fill="#22c55e55"></circle>
+      </g>
+
+      <g id="grid"></g>
+
+      <line id="xAxis" class="zero-line" x1="0" y1="400" x2="800" y2="400"/>
+      <line id="yAxis" class="zero-line" x1="400" y1="0" x2="400" y2="800"/>
+
+      <g id="thresholds"></g>
+
+      <text class="axis-label" x="760" y="420" text-anchor="end">ΔRHR (bpm)</text>
+      <text class="axis-label" x="420" y="20">ΔTHR (bpm)</text>
+
+      <text class="zone-label" x="620" y="180" text-anchor="middle">Shut it down</text>
+      <text class="zone-label" x="620" y="640" text-anchor="middle">Too tired</text>
+      <text class="zone-label" x="180" y="640" text-anchor="middle">Tired enough</text>
+      <text class="zone-label" x="180" y="180" text-anchor="middle">Possible illness</text>
+
+      <g id="ticks"></g>
+      <g id="points"></g>
+    </svg>
+
+    <!-- TIME SERIES -->
+    <div class="subtitle" style="margin-top:8px">Time series (latest 200 samples) — <span class="legend-dot dot-rhr"></span> ΔRHR, <span class="legend-dot dot-thr"></span> ΔTHR</div>
+    <svg id="ts" viewBox="0 0 800 240" aria-label="Time series ΔRHR/ΔTHR"></svg>
+
+    <!-- ZONE DISTRIBUTION & RECO -->
+    <div class="subtitle" style="margin-top:4px">Zone distribution (last 150 samples)</div>
+    <svg id="zone" viewBox="0 0 800 60" aria-label="Zone distribution"></svg>
+    <div class="subtitle">Recommendation: <span id="reco" class="kbd">—</span></div>
+
+    <div class="footer small">Export a snapshot with “Export CSV”. Scatter = instantaneous relation; Time series = evolution; Zone bar = dominance of green/yellow/red in the recent window.</div>
+  </section>
+</div>
+
+<script>
+(function(){
+  const W=800,H=800, CX=W/2, CY=H/2;
+  const bpmRange = 15;              // ± visible range on scatter axes
+  const pxPerBpm = (W*0.42)/bpmRange; // 42% width for 15 bpm
+  const points = [];
+  const histX=[], histY=[]; // time series history
+  let running=false, timer=null;
+
+  const els = {
+    grid:  document.getElementById('grid'),
+    ticks: document.getElementById('ticks'),
+    thresholds: document.getElementById('thresholds'),
+    ringYellow: document.getElementById('ringYellow'),
+    circleGreen: document.getElementById('circleGreen'),
+    maskInner: document.getElementById('maskInner'),
+    maskOuter: document.getElementById('maskOuter'),
+    points: document.getElementById('points'),
+    ts: document.getElementById('ts'),
+    zone: document.getElementById('zone'),
+    quadText: document.getElementById('quadText'),
+    reco: document.getElementById('reco'),
+    cGreen: document.getElementById('cGreen'),
+    cYellow: document.getElementById('cYellow'),
+    cRed: document.getElementById('cRed'),
+    cTotal: document.getElementById('cTotal'),
+    preset: document.getElementById('preset'),
+    nmax: document.getElementById('nmax'),
+    rate: bindVal('rate','rateVal'),
+    mux:  bindVal('mux','muxVal'),
+    muy:  bindVal('muy','muyVal'),
+    sigx: bindVal('sigx','sigxVal'),
+    sigy: bindVal('sigy','sigyVal'),
+    rho:  bindVal('rho','rhoVal'),
+    inner:bindVal('inner','innerVal'),
+    outer:bindVal('outer','outerVal'),
+    start: document.getElementById('start'),
+    pause: document.getElementById('pause'),
+    reset: document.getElementById('reset'),
+    snap: document.getElementById('snap')
+  };
+
+  function bindVal(id,lab){
+    const r = document.getElementById(id);
+    const l = document.getElementById(lab);
+    const fmt = (v)=> (""+r.step).includes('.') ? (+v).toFixed((""+r.step).split('.')[1].length) : Math.round(+v);
+    l.textContent = fmt(r.value);
+    r.addEventListener('input', ()=> { l.textContent = fmt(r.value); drawThresholds(); renderTS(); renderZone(); });
+    return r;
+  }
+
+  const bpm2px = v => v*pxPerBpm;
+  const x2px = x => CX + bpm2px(x);
+  const y2px = y => CY - bpm2px(y);
+
+  function drawGrid(){
+    const g = els.grid; g.innerHTML='';
+    const t = els.ticks; t.innerHTML='';
+    const step=5; // bpm
+    for(let v=-bpmRange; v<=bpmRange; v+=step){
+      const x = x2px(v), y = y2px(v);
+      const glx = line(x,0,x,H,'grid-line');
+      const gly = line(0,y,W,y,'grid-line');
+      if(v!==0){ g.appendChild(glx); g.appendChild(gly); }
+      const tx = text(x, CY+16, `${v}`, 'tick'); tx.setAttribute('text-anchor','middle'); t.appendChild(tx);
+      const ty = text(CX-10, y+4, `${v}`, 'tick'); ty.setAttribute('text-anchor','end'); t.appendChild(ty);
+    }
+  }
+
+  function drawThresholds(){
+    const inner = +els.inner.value, outer = +els.outer.value;
+    const th = els.thresholds; th.innerHTML='';
+    [-inner, inner, -outer, outer].forEach(v=>{
+      th.appendChild(line(x2px(v),0,x2px(v),H,'dash-line'));
+      th.appendChild(line(0,y2px(v),W,y2px(v),'dash-line'));
+    });
+    const rInner = bpm2px(inner);
+    const rOuter = bpm2px(outer);
+    els.circleGreen.setAttribute('r', rInner);
+    els.maskInner.setAttribute('r', rInner);
+    els.ringYellow.setAttribute('r', rOuter);
+    els.maskOuter.setAttribute('r', rOuter);
+  }
+
+  function line(x1,y1,x2,y2,cls){ const el=svgEl('line'); el.setAttribute('x1',x1); el.setAttribute('y1',y1); el.setAttribute('x2',x2); el.setAttribute('y2',y2); el.setAttribute('class',cls); return el; }
+  function text(x,y,txt,cls){ const el=svgEl('text'); el.setAttribute('x',x); el.setAttribute('y',y); el.setAttribute('class',cls); el.textContent=txt; return el; }
+  function circle(cx,cy,r,fill,op){ const el=svgEl('circle'); el.setAttribute('cx',cx); el.setAttribute('cy',cy); el.setAttribute('r',r); el.setAttribute('fill',fill); el.setAttribute('opacity',op); return el; }
+  function path(d,cls){ const el=svgEl('path'); el.setAttribute('d',d); el.setAttribute('class',cls); return el; }
+  function rect(x,y,w,h,fill){ const el=svgEl('rect'); el.setAttribute('x',x); el.setAttribute('y',y); el.setAttribute('width',w); el.setAttribute('height',h); if(fill) el.setAttribute('fill',fill); return el; }
+  function svgEl(n){return document.createElementNS('http://www.w3.org/2000/svg',n)}
+
+  drawGrid(); drawThresholds();
+
+  // --- bivariate normal generator ---
+  function randn(){
+    let u=0,v=0; while(u===0)u=Math.random(); while(v===0)v=Math.random();
+    return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);
+  }
+  function sampleBivariate(muX,muY,sigX,sigY,rho){
+    const z1=randn(), z2=randn();
+    const x = muX + sigX*z1;
+    const y = muY + sigY*(rho*z1 + Math.sqrt(1-rho*rho)*z2);
+    return [x,y];
+  }
+
+  function classify(x,y){
+    const inner=+els.inner.value, outer=+els.outer.value;
+    const dist = Math.hypot(x,y);
+    let zone = (dist<=inner)?'green' : (dist<=outer)?'yellow' : 'red';
+    let q="";
+    if(x> inner && y> inner) q="Shut it down";
+    else if(x> inner && y< -inner) q="Too tired";
+    else if(x< -inner && y< -inner) q="Suppression (monitor)";
+    else if(x< -inner && y> inner) q="Possible illness / stress";
+    else q="Ambiguous / transition";
+    return {zone,q};
+  }
+
+  function pushPoint(x,y){
+    const {zone,q} = classify(x,y);
+    const cx=x2px(x), cy=y2px(y);
+    const color = zone==='green' ? '#22c55e' : (zone==='yellow' ? '#facc15' : '#ff4d4f');
+    const dot = circle(cx,cy,4.0,color,.85);
+    dot.dataset.zone=zone;
+    dot.dataset.age=0;
+    els.points.appendChild(dot);
+    points.push(dot);
+    els.quadText.textContent = q;
+
+    // time series history
+    histX.push(x); histY.push(y);
+    const maxHist = Math.max(+els.nmax.value, 600);
+    if(histX.length>maxHist){ histX.shift(); histY.shift(); }
+
+    const nmax = +els.nmax.value;
+    while(points.length>nmax){ const d = points.shift(); d.remove(); }
+  }
+
+  function step(){
+    const rate = +els.rate.value;
+    const perTick = Math.max(0, Math.round(rate/10));
+    for(let i=0;i<perTick;i++){
+      const [x,y]=sampleBivariate(+els.mux.value, +els.muy.value, +els.sigx.value, +els.sigy.value, +els.rho.value);
+      pushPoint(Math.max(-bpmRange, Math.min(bpmRange, x)), Math.max(-bpmRange, Math.min(bpmRange, y)));
+    }
+    for(const d of points){
+      const a=(+d.dataset.age)+1; d.dataset.age=a;
+      const op=Math.max(.12, .9 - a*0.02);
+      const r=Math.max(1.2, 4.2 - a*0.08);
+      d.setAttribute('opacity', op);
+      d.setAttribute('r', r);
+    }
+    updateCounts();
+    renderTS();
+    renderZone();
+  }
+
+  function updateCounts(){
+    let g=0,y=0,r=0; for(const d of points){ const z=d.dataset.zone; if(z==='green') g++; else if(z==='yellow') y++; else r++; }
+    els.cGreen.textContent=g; els.cYellow.textContent=y; els.cRed.textContent=r; els.cTotal.textContent=(g+y+r);
+  }
+
+  // --- Time series chart ---
+  function renderTS(){
+    const svg = els.ts; svg.innerHTML='';
+    const W=800,H=240, padL=50, padR=16, padT=12, padB=24;
+    const inner=+els.inner.value, outer=+els.outer.value;
+    const N = Math.min(200, histX.length);
+    if(!N){ drawTSChrome(); return; }
+    const start = histX.length - N;
+    const xs = histX.slice(start), ys = histY.slice(start);
+    const maxAbs = Math.max(outer, Math.max(...xs.map(Math.abs), ...ys.map(Math.abs)));
+    const yMax = Math.max(outer, Math.ceil((maxAbs+1)/1)*1);
+    const xScale = (i)=> padL + (i/(N-1))*(W-padL-padR);
+    const yScale = (v)=> (H-padB) - ((v + yMax)/(2*yMax))*(H-padT-padB);
+
+    // chrome
+    drawTSChrome();
+    function drawTSChrome(){
+      // axes
+      svg.appendChild(line(padL, padT, padL, H-padB, 'ts-ax'));
+      svg.appendChild(line(padL, H-padB, W-padR, H-padB, 'ts-ax'));
+      // grid & ticks every 5 bpm
+      for(let v=-yMax; v<=yMax; v+=5){
+        const y = yScale(v);
+        svg.appendChild(line(padL, y, W-padR, y, 'ts-grid'));
+        const t = text( padL-6, y+4, `${v}`, 'tick'); t.setAttribute('text-anchor','end'); svg.appendChild(t);
+      }
+      // thresholds
+      [inner,-inner,outer,-outer].forEach(v=> svg.appendChild(line(padL, yScale(v), W-padR, yScale(v), 'ts-th')) );
+    }
+
+    // paths
+    const dRHR = xs.map((v,i)=> (i? 'L':'M') + xScale(i) + ' ' + yScale(v)).join(' ');
+    const dTHR = ys.map((v,i)=> (i? 'L':'M') + xScale(i) + ' ' + yScale(v)).join(' ');
+    svg.appendChild(path(dRHR,'line-rhr'));
+    svg.appendChild(path(dTHR,'line-thr'));
+  }
+
+  // --- Zone stacked bar + recommendation ---
+  function renderZone(){
+    const svg = els.zone; svg.innerHTML='';
+    const W=800,H=60, pad=6; const win = 150; // window length
+    const start = Math.max(0, histX.length-win);
+    let g=0,y=0,r=0;
+    for(let i=start;i<histX.length;i++){
+      const {zone}=classify(histX[i], histY[i]);
+      if(zone==='green') g++; else if(zone==='yellow') y++; else r++;
+    }
+    const total = g+y+r || 1;
+    const wg = (g/total)*(W-2*pad), wy=(y/total)*(W-2*pad), wr=(r/total)*(W-2*pad);
+    let x=pad;
+    svg.appendChild(rect(x,10,wg,H-20,'#22c55e88')); x+=wg;
+    svg.appendChild(rect(x,10,wy,H-20,'#facc1588')); x+=wy;
+    svg.appendChild(rect(x,10,wr,H-20,'#ff4d4f88'));
+
+    // borders
+    svg.appendChild(rect(pad,10,W-2*pad,H-20,'none')).setAttribute('stroke','#3a3d44');
+
+    // labels
+    svg.appendChild(text(pad+4, H-12, `Green ${Math.round(100*g/total)}%`, 'tick'));
+    svg.appendChild(text(W/2, H-12, `Yellow ${Math.round(100*y/total)}%`, 'tick')).setAttribute('text-anchor','middle');
+    svg.appendChild(text(W-4, H-12, `Red ${Math.round(100*r/total)}%`, 'tick')).setAttribute('text-anchor','end');
+
+    // recommendation
+    let rec = 'Proceed as planned';
+    if(r/total>=0.35) rec='Shut down / big deload';
+    else if(y/total>=0.35) rec='Caution: reduce intensity 20–30%';
+    els.reco.textContent = rec;
+  }
+
+  document.getElementById('start').onclick=()=>{ if(running) return; running=true; timer=setInterval(step,100); };
+  document.getElementById('pause').onclick=()=>{ running=false; if(timer) clearInterval(timer); timer=null; };
+  document.getElementById('reset').onclick=()=>{
+    running=false; if(timer) clearInterval(timer); timer=null;
+    points.splice(0,points.length); document.getElementById('points').innerHTML='';
+    histX.length=0; histY.length=0; updateCounts(); els.quadText.textContent='—'; els.reco.textContent='—';
+    renderTS(); renderZone();
+  };
+  document.getElementById('snap').onclick=()=>{
+    let csv="dRHR,dTHR,zone\n";
+    for(const d of points){
+      const x=((+d.getAttribute('cx'))-CX)/pxPerBpm;
+      const y=(CY-(+d.getAttribute('cy')))/pxPerBpm;
+      csv+=`${x.toFixed(3)},${y.toFixed(3)},${d.dataset.zone}\n`;
+    }
+    const blob=new Blob([csv],{type:"text/csv"});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download="fatigue_traffic_light.csv"; a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  document.getElementById('preset').onchange=()=>{
+    const p=document.getElementById('preset').value; if(p==='custom') return;
+    if(p==='normal') setParams(0,0,1.6,1.6,0.15);
+    if(p==='shut') setParams(+4,+4,1.8,1.8,0.35);
+    if(p==='tootired') setParams(+4,-4,2.0,2.0,0.10);
+    if(p==='suppressed') setParams(-3.5,-3.5,1.6,1.6,0.30);
+    if(p==='illness') setParams(-3.5,+3.5,1.8,1.8,0.10);
+  };
+
+  function setParams(mx,my,sx,sy,r){ set('mux',mx); set('muy',my); set('sigx',sx); set('sigy',sy); set('rho',r); }
+  function set(id,val){ const el=document.getElementById(id); el.value=val; el.dispatchEvent(new Event('input')); }
+
+  function seed(n=120){ for(let i=0;i<n;i++){ const [x,y]=sampleBivariate(0,0,2,2,0.25); pushPoint(x,y);} updateCounts(); renderTS(); renderZone(); }
+
+  // init
+  drawGrid(); drawThresholds(); seed(120);
+
+})();
+</script>
+</body>
+</html>
