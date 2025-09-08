@@ -5,287 +5,73 @@
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>ΔRHR vs ΔTHR Simulation — Fatigue Traffic Light</title>
 <style>
-  :root {
-    --bg: #1f2023; /* dark gray background */
-    --panel: #25272c; /* controls panel */
-    --text: #eaeaec;
-    --muted: #a9acb3;
-    --green: #22c55e;
-    --yellow: #facc15;
-    --red: #ff4d4f;
-    --grid: #3a3d44;
-    --dash: #646872;
-    --blue: #60a5fa; /* RHR line */
-    --pink: #f472b6; /* THR line */
+  :root{
+    --bg:#1f2023;           /* dark gray background */
+    --panel:#25272c;        /* controls panel */
+    --text:#eaeaec;
+    --muted:#a9acb3;
+    --green:#22c55e;
+    --yellow:#facc15;
+    --red:#ff4d4f;
+    --grid:#3a3d44;
+    --dash:#646872;
+    --blue:#60a5fa;  /* RHR line */
+    --pink:#f472b6;  /* THR line */
   }
-
-  * {
-    box-sizing: border-box;
-    font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, "Helvetica Neue", Arial, sans-serif;
-  }
-
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-  }
-
-  #app {
-    display: flex;
-    gap: 16px;
-    align-items: stretch;
-    min-height: 100vh;
-    padding: 16px;
-  }
-
-  .card {
-    background: var(--panel);
-    border-radius: 14px;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
-  }
-
-  #controls {
-    width: 360px;
-    padding: 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  #controls h2 {
-    margin: .2rem 0 .8rem 0;
-    font-weight: 700;
-  }
-
-  .row {
-    display: grid;
-    grid-template-columns: 1fr 120px;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .row label,
-  .row select {
-    font-size: 12px; /* Cambiado a 22px */
-  }
-
-  .row input[type="range"] {
-    width: 100%;
-  }
-
-  .row input[type="number"],
-  .row select {
-    width: 120px;
-    background: #1b1c1f;
-    border: 1px solid #3a3d44;
-    color: var(--text);
-    border-radius: 8px;
-    padding: 6px;
-  }
-
-  .row .val {
-    font-variant-numeric: tabular-nums;
-    color: var(--muted);
-  }
-
-  .btns {
-    display: flex;
-    gap: 8px;
-    margin-top: 6px;
-    flex-wrap: wrap;
-  }
-
-  button {
-    background: #2f3238;
-    border: 1px solid #444852;
-    color: var(--text);
-    padding: 8px 12px;
-    border-radius: 10px;
-    cursor: pointer;
-  }
-
-  button:hover {
-    background: #373b42;
-  }
-
-  select {
-    background: #1b1c1f;
-    border: 1px solid #3a3d44;
-    color: var(--text);
-    border-radius: 8px;
-    padding: 6px;
-  }
-
-  .badge {
-    display: inline-flex;
-    gap: 6px;
-    align-items: center;
-    padding: 6px 10px;
-    border-radius: 9999px;
-    font-size: 12px;
-  }
-
-  .b-green {
-    background: color-mix(in lab, var(--green) 25%, transparent);
-    border: 1px solid color-mix(in lab, var(--green) 55%, #000);
-  }
-
-  .b-yellow {
-    background: color-mix(in lab, var(--yellow) 25%, transparent);
-    border: 1px solid color-mix(in lab, var(--yellow) 55%, #000);
-  }
-
-  .b-red {
-    background: color-mix(in lab, var(--red) 25%, transparent);
-    border: 1px solid color-mix(in lab, var(--red) 55%, #000);
-  }
-
-  .muted {
-    color: var(--muted);
-    font-size: 12px;
-  }
-
-  #viz {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 12px;
-  }
-
-  #legend {
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-
-  .subtitle {
-    color: var(--muted);
-    font-size: 12px;
-    margin-top: -6px;
-  }
-
-  svg {
-    width: 100%;
-    height: 100%;
-    background: var(--bg);
-    border-radius: 14px;
-  }
-
-  .tick {
-    font-size: 11px;
-    fill: #c7cad1;
-  }
-
-  .axis-label {
-    fill: #cfd2d9;
-    font-weight: 700;
-    font-size: 12px;
-  }
-
-  .zone-label {
-    fill: #d6d8de;
-    font-size: 22px; /* Letra de los nombres de las zonas del gráfico */
-    font-weight: 700;
-  }
-  .footer {
-    margin-top: 6px;
-    color: #aab0bb;
-    font-size: 12px;
-  }
-
-  .small {
-    font-size: 11px;
-  }
-
-  .kbd {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-    background: #1b1c1f;
-    border: 1px solid #343841;
-    border-radius: 6px;
-    padding: 1px 6px;
-  }
-
-  .grid-line {
-    stroke: var(--grid);
-    stroke-width: .8;
-  }
-
-  .zero-line {
-    stroke: #9aa0ab;
-    stroke-width: 1.1;
-  }
-
-  .dash-line {
-    stroke: var(--dash);
-    stroke-width: 1.1;
-    stroke-dasharray: 4 4;
-  }
-
+  *{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial,sans-serif}
+  body{margin:0;background:var(--bg);color:var(--text)}
+  #app{display:flex;gap:16px;align-items:stretch;min-height:100vh;padding:16px}
+  .card{background:var(--panel);border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+  #controls{width:380px;padding:16px;display:flex;flex-direction:column;gap:12px}
+  #controls h2{margin:.2rem 0 .8rem 0;font-weight:700}
+  .row{display:grid;grid-template-columns:1fr 120px;align-items:center;gap:10px}
+  .row input[type="range"]{width:100%}
+  .row input[type="number"], .row select{width:120px;background:#1b1c1f;border:1px solid #3a3d44;color:var(--text);border-radius:8px;padding:6px}
+  .row .val{font-variant-numeric:tabular-nums;color:var(--muted)}
+  .btns{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+  button{background:#2f3238;border:1px solid #444852;color:var(--text);padding:8px 12px;border-radius:10px;cursor:pointer}
+  button:hover{background:#373b42}
+  select{background:#1b1c1f;border:1px solid #3a3d44;color:var(--text);border-radius:8px;padding:6px}
+  .badge{display:inline-flex;gap:6px;align-items:center;padding:6px 10px;border-radius:9999px;font-size:12px}
+  .b-green{background:color-mix(in lab, var(--green) 25%, transparent);border:1px solid color-mix(in lab, var(--green) 55%, #000)}
+  .b-yellow{background:color-mix(in lab, var(--yellow) 25%, transparent);border:1px solid color-mix(in lab, var(--yellow) 55%, #000)}
+  .b-red{background:color-mix(in lab, var(--red) 25%, transparent);border:1px solid color-mix(in lab, var(--red) 55%, #000)}
+  .muted{color:var(--muted);font-size:12px}
+  #viz{flex:1;display:flex;flex-direction:column;gap:10px;padding:12px}
+  #legend{display:flex;gap:10px;flex-wrap:wrap}
+  .subtitle{color:var(--muted);font-size:12px;margin-top:-6px}
+  svg{width:100%;height:100%;background:var(--bg);border-radius:14px}
+  .tick{font-size:11px;fill:#c7cad1}
+  .axis-label{fill:#cfd2d9;font-weight:700;font-size:12px}
+  .zone-label{fill:#d6d8de;font-size:12px;font-weight:700}
+  .footer{margin-top:6px;color:#aab0bb;font-size:12px}
+  .small{font-size:11px}
+  .kbd{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;background:#1b1c1f;border:1px solid #343841;border-radius:6px;padding:1px 6px}
+  .grid-line{stroke:var(--grid);stroke-width:.8}
+  .zero-line{stroke:#9aa0ab;stroke-width:1.1}
+  .dash-line{stroke:var(--dash);stroke-width:1.1;stroke-dasharray:4 4}
   /* time-series styles */
-  .ts-grid {
-    stroke: var(--grid);
-    stroke-width: .8;
-  }
-
-  .ts-ax {
-    stroke: #9aa0ab;
-    stroke-width: 1.1;
-  }
-
-  .ts-th {
-    stroke: var(--dash);
-    stroke-width: 1.1;
-    stroke-dasharray: 4 4;
-  }
-
-  .line-rhr {
-    fill: none;
-    stroke: var(--blue);
-    stroke-width: 2;
-  }
-
-  .line-thr {
-    fill: none;
-    stroke: var(--pink);
-    stroke-width: 2;
-  }
-
-  .legend-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 9999px;
-    display: inline-block;
-  }
-
-  .dot-rhr {
-    background: var(--blue);
-  }
-
-  .dot-thr {
-    background: var(--pink);
-  }
-
-  .file-row {
-    display: none;
-    grid-template-columns: 1fr 120px;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .info {
-    display: none;
-  }
-
-  @media (max-width: 980px) {
-    #app {
-      flex-direction: column;
-    }
-
-    #controls {
-      width: auto;
-    }
-  }
+  .ts-grid{stroke:var(--grid);stroke-width:.8}
+  .ts-ax{stroke:#9aa0ab;stroke-width:1.1}
+  .ts-th{stroke:var(--dash);stroke-width:1.1;stroke-dasharray:4 4}
+  .line-rhr{fill:none;stroke:var(--blue);stroke-width:2}
+  .line-thr{fill:none;stroke:var(--pink);stroke-width:2}
+  .legend-dot{width:10px;height:10px;border-radius:9999px;display:inline-block}
+  .dot-rhr{background:var(--blue)}
+  .dot-thr{background:var(--pink)}
+  .file-row{display:none;grid-template-columns:1fr 120px;align-items:center;gap:10px}
+  .info{display:none}
+  /* FPCA visuals */
+  .fp-ax{stroke:#9aa0ab;stroke-width:1.1}
+  .fp-grid{stroke:var(--grid);stroke-width:.8}
+  .fp-th{stroke:var(--dash);stroke-width:1.1;stroke-dasharray:4 4}
+  .fp-pt{opacity:.85}
+  /* Split layout */
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:stretch}
+  .panel{display:flex;flex-direction:column;gap:6px}
+  .svg-split{height:520px}
+  @media (max-width: 1180px){.split{grid-template-columns:1fr}.svg-split{height:520px}} 
+  @media (max-width: 980px){#app{flex-direction:column}#controls{width:auto}}
 </style>
 </head>
 <body>
@@ -296,7 +82,7 @@
     <div class="row">
       <label>Data source</label>
       <select id="mode">
-        <option value="synthetic">Synthetic (simulated)</option>
+        <option value="synthetic">Simulated</option>
         <option value="csv">CSV upload</option>
       </select>
     </div>
@@ -366,6 +152,15 @@
     <div class="subtitle">
       <span class="kbd">X</span> = ΔRHR, <span class="kbd">Y</span> = ΔTHR (bpm vs baseline). Green: |Δ| ≤ green threshold; Yellow: ring; Red: outer zone.
     </div>
+
+    <hr style="border:0;border-top:1px solid #3a3d44;margin:8px 0">
+    <div class="row"><label>FPCA window (days)</label>
+      <input id="fpWin" type="number" min="7" max="28" step="1" value="14" />
+    </div>
+    <div class="btns">
+      <button id="fpRecalc">📐 Recompute FPCA</button>
+    </div>
+    <div class="small muted">FPCA builds 2‑channel windows [ΔRHR, ΔTHR] of length L, standardizes per time index, and projects onto the first two functional PCs.</div>
   </section>
 
   <section id="viz" class="card">
@@ -376,49 +171,53 @@
       <span class="muted">|</span>
       <span class="badge" style="background:#22262c;border:1px solid #3a3d44">Total points <strong id="cTotal">0</strong></span>
     </div>
-    <div class="subtitle">Quadrant classification: <span id="quadText" class="kbd">—</span></div>
 
-    <!-- SCATTER -->
-    <svg id="chart" viewBox="0 0 800 800" aria-label="ΔRHR vs ΔTHR">
-      <defs>
-        <pattern id="hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
-          <rect width="12" height="12" fill="transparent"></rect>
-          <rect x="0" y="0" width="4" height="12" fill="#ff4d4f33"></rect>
-        </pattern>
-        <mask id="ringMask">
-          <rect width="100%" height="100%" fill="white"></rect>
-          <circle id="maskInner" cx="400" cy="400" r="120" fill="black"></circle>
-        </mask>
-        <mask id="outerMask">
-          <circle id="maskOuter" cx="400" cy="400" r="200" fill="black"></circle>
-          <rect width="100%" height="100%" fill="white"></rect>
-        </mask>
-      </defs>
+    <!-- SPLIT: Scatter (left) + FPCA (right) at same height -->
+    <div class="split">
+      <div class="panel">
+        <div class="subtitle">Quadrant classification: <span id="quadText" class="kbd">—</span></div>
+        <svg id="chart" class="svg-split" viewBox="0 0 800 800" aria-label="ΔRHR vs ΔTHR">
+          <defs>
+            <pattern id="hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+              <rect width="12" height="12" fill="transparent"></rect>
+              <rect x="0" y="0" width="4" height="12" fill="#ff4d4f33"></rect>
+            </pattern>
+            <mask id="ringMask">
+              <rect width="100%" height="100%" fill="white"></rect>
+              <circle id="maskInner" cx="400" cy="400" r="120" fill="black"></circle>
+            </mask>
+            <mask id="outerMask">
+              <circle id="maskOuter" cx="400" cy="400" r="200" fill="black"></circle>
+              <rect width="100%" height="100%" fill="white"></rect>
+            </mask>
+          </defs>
 
-      <g id="zones">
-        <rect x="0" y="0" width="800" height="800" fill="url(#hatch)" mask="url(#outerMask)"></rect>
-        <circle id="ringYellow" cx="400" cy="400" r="200" fill="#facc1540" mask="url(#ringMask)"></circle>
-        <circle id="circleGreen" cx="400" cy="400" r="120" fill="#22c55e55"></circle>
-      </g>
+          <g id="zones">
+            <rect x="0" y="0" width="800" height="800" fill="url(#hatch)" mask="url(#outerMask)"></rect>
+            <circle id="ringYellow" cx="400" cy="400" r="200" fill="#facc1540" mask="url(#ringMask)"></circle>
+            <circle id="circleGreen" cx="400" cy="400" r="120" fill="#22c55e55"></circle>
+          </g>
 
-      <g id="grid"></g>
+          <g id="grid"></g>
+          <line id="xAxis" class="zero-line" x1="0" y1="400" x2="800" y2="400"/>
+          <line id="yAxis" class="zero-line" x1="400" y1="0" x2="400" y2="800"/>
+          <g id="thresholds"></g>
+          <text class="axis-label" x="760" y="420" text-anchor="end">ΔRHR (bpm)</text>
+          <text class="axis-label" x="420" y="20">ΔTHR (bpm)</text>
+          <text class="zone-label" x="620" y="180" text-anchor="middle">Shut it down</text>
+          <text class="zone-label" x="620" y="640" text-anchor="middle">Too tired</text>
+          <text class="zone-label" x="180" y="640" text-anchor="middle">Tired enough</text>
+          <text class="zone-label" x="180" y="180" text-anchor="middle">Possible illness</text>
+          <g id="ticks"></g>
+          <g id="points"></g>
+        </svg>
+      </div>
 
-      <line id="xAxis" class="zero-line" x1="0" y1="400" x2="800" y2="400"/>
-      <line id="yAxis" class="zero-line" x1="400" y1="0" x2="400" y2="800"/>
-
-      <g id="thresholds"></g>
-
-      <text class="axis-label" x="760" y="420" text-anchor="end">ΔRHR (bpm)</text>
-      <text class="axis-label" x="420" y="20">ΔTHR (bpm)</text>
-
-      <text class="zone-label" x="620" y="180" text-anchor="middle">Shut it down</text>
-      <text class="zone-label" x="620" y="640" text-anchor="middle">Too tired</text>
-      <text class="zone-label" x="180" y="640" text-anchor="middle">Tired enough</text>
-      <text class="zone-label" x="180" y="180" text-anchor="middle">Possible illness</text>
-
-      <g id="ticks"></g>
-      <g id="points"></g>
-    </svg>
+      <div class="panel">
+        <div class="subtitle">FPCA scores (s1 vs s2) — window <span id="fpWinLbl">14</span> | FPCA zone: <span id="fpZone" class="kbd">—</span> | recon error: <span id="fpErr" class="kbd">—</span></div>
+        <svg id="fpca" class="svg-split" viewBox="0 0 800 800" aria-label="FPCA scores"></svg>
+      </div>
+    </div>
 
     <!-- TIME SERIES -->
     <div class="subtitle" style="margin-top:8px">Time series (latest 200 samples) — <span class="legend-dot dot-rhr"></span> ΔRHR, <span class="legend-dot dot-thr"></span> ΔTHR</div>
@@ -429,7 +228,7 @@
     <svg id="zone" viewBox="0 0 800 60" aria-label="Zone distribution"></svg>
     <div class="subtitle">Recommendation: <span id="reco" class="kbd">—</span></div>
 
-    <div class="footer small">Export a snapshot with “Export CSV”. Scatter = instantaneous relation; Time series = evolution; Zone bar = dominance of green/yellow/red in the recent window.</div>
+    <div class="footer small">Export a snapshot with “Export CSV”. Scatter = instantaneous relation; Time series = evolution; Zone bar = dominance of green/yellow/red. FPCA adds window‑shape analysis using functional PCA.</div>
   </section>
 </div>
 
@@ -443,6 +242,10 @@
   let running=false, timer=null;
   let mode='synthetic';
   let csvData=[], csvIndex=0;
+
+  // FPCA state
+  let fpModel=null; // {mu,std,V2,thrIn,thrOut,scores:[], lastIndex}
+  let fpNeedsUpdate=true;
 
   const els = {
     // controls & info
@@ -463,6 +266,13 @@
     points: document.getElementById('points'),
     ts: document.getElementById('ts'),
     zone: document.getElementById('zone'),
+    fpca: document.getElementById('fpca'),
+    fpZone: document.getElementById('fpZone'),
+    fpErr: document.getElementById('fpErr'),
+    fpWin: document.getElementById('fpWin'),
+    fpWinLbl: document.getElementById('fpWinLbl'),
+    fpRecalc: document.getElementById('fpRecalc'),
+
     quadText: document.getElementById('quadText'),
     reco: document.getElementById('reco'),
     cGreen: document.getElementById('cGreen'),
@@ -582,6 +392,9 @@
 
     const nmax = +els.nmax.value;
     while(points.length>nmax){ const d = points.shift(); d.remove(); }
+
+    // FPCA refresh marker
+    if(histX.length % 25 === 0) fpNeedsUpdate = true;
   }
 
   function stepSynthetic(){
@@ -618,6 +431,8 @@
     updateCounts();
     renderTS();
     renderZone();
+    if(fpNeedsUpdate) { computeFPCA(); fpNeedsUpdate=false; }
+    renderFPCAScatter();
   }
 
   function updateCounts(){
@@ -717,6 +532,7 @@
     els.csvInfo.textContent = csvData.length ? `Loaded ${csvData.length} rows (${parsed.kind}).` : 'No valid rows found.';
     els.csvInfo.style.display = 'block';
     els.csvBtns.style.display = csvData.length ? 'flex':'none';
+    fpNeedsUpdate = true;
   });
 
   els.calib.addEventListener('click', ()=>{
@@ -772,7 +588,7 @@
   // --- Controls ---
   document.getElementById('start').onclick=()=>{ if(running) return; running=true; timer=setInterval(step,100); };
   document.getElementById('pause').onclick=()=> stop();
-  document.getElementById('reset').onclick=()=>{ stop(); resetVisuals(); csvIndex=0; };
+  document.getElementById('reset').onclick=()=>{ stop(); resetVisuals(); csvIndex=0; fpNeedsUpdate=true; };
 
   document.getElementById('snap').onclick=()=>{
     let csv="dRHR,dTHR,zone\n";
@@ -801,10 +617,174 @@
   function resetVisuals(){
     points.splice(0,points.length); els.points.innerHTML='';
     histX.length=0; histY.length=0; updateCounts(); els.quadText.textContent='—'; els.reco.textContent='—';
-    renderTS(); renderZone();
+    els.fpZone.textContent='—'; els.fpErr.textContent='—';
+    renderTS(); renderZone(); clearFPCA();
   }
 
-  function seed(n=120){ for(let i=0;i<n;i++){ const [x,y]=sampleBivariate(0,0,2,2,0.25); pushPoint(x,y);} updateCounts(); renderTS(); renderZone(); }
+  function seed(n=120){ for(let i=0;i<n;i++){ const [x,y]=sampleBivariate(0,0,2,2,0.25); pushPoint(x,y);} updateCounts(); renderTS(); renderZone(); fpNeedsUpdate=true; }
+
+  // ===================== FPCA =====================
+  els.fpWin.addEventListener('input', ()=>{ els.fpWinLbl.textContent = els.fpWin.value; fpNeedsUpdate=true; });
+  els.fpRecalc.addEventListener('click', ()=>{ computeFPCA(); renderFPCAScatter(); });
+
+  function clearFPCA(){ fpModel=null; els.fpca.innerHTML=''; }
+
+  function buildWindows(){
+    const L = Math.max(7, Math.min(28, +els.fpWin.value));
+    const N = Math.min(histX.length, histY.length);
+    const rows = [];
+    for(let t=L-1; t<N; t++){
+      const w = [];
+      for(let k=t-L+1; k<=t; k++) w.push(histX[k]);
+      for(let k=t-L+1; k<=t; k++) w.push(histY[k]);
+      rows.push(w);
+    }
+    return {L, rows};
+  }
+
+  function meanStdByCol(rows){
+    const n=rows.length, d=rows[0].length;
+    const mu=new Array(d).fill(0), sd=new Array(d).fill(0);
+    for(const r of rows){ for(let j=0;j<d;j++) mu[j]+=r[j]; }
+    for(let j=0;j<d;j++) mu[j]/=n;
+    for(const r of rows){ for(let j=0;j<d;j++){ const v=r[j]-mu[j]; sd[j]+=v*v; }}
+    for(let j=0;j<d;j++){ sd[j]=Math.sqrt(sd[j]/(n-1)||1e-6); }
+    return {mu,sd};
+  }
+
+  function centerScale(rows, mu, sd){
+    const n=rows.length, d=rows[0].length; const X=new Array(n);
+    for(let i=0;i<n;i++){ const r=new Array(d); for(let j=0;j<d;j++){ r[j]=(rows[i][j]-mu[j])/sd[j]; } X[i]=r; }
+    return X;
+  }
+
+  function covariance(X){
+    const n=X.length, d=X[0].length; const C=[...Array(d)].map(()=>Array(d).fill(0));
+    for(let i=0;i<n;i++){
+      const r=X[i];
+      for(let a=0;a<d;a++){
+        const ra=r[a];
+        for(let b=a;b<d;b++){
+          C[a][b]+=ra*r[b];
+        }
+      }
+    }
+    for(let a=0;a<d;a++){
+      for(let b=a;b<d;b++){ C[a][b]/=(n-1); C[b][a]=C[a][b]; }
+    }
+    return C;
+  }
+
+  // Jacobi eigenvalue algorithm for symmetric matrices
+  function jacobiEigen(A, maxIter=64, tol=1e-8){
+    const n=A.length; const V=[...Array(n)].map((_,i)=>{ const e=Array(n).fill(0); e[i]=1; return e; });
+    const D=A.map(row=>row.slice());
+    for(let iter=0; iter<maxIter; iter++){
+      // find largest off-diagonal element
+      let p=0,q=1; let max=0;
+      for(let i=0;i<n;i++) for(let j=i+1;j<n;j++){ const v=Math.abs(D[i][j]); if(v>max){max=v;p=i;q=j;} }
+      if(max<tol) break;
+      const theta = 0.5*Math.atan2(2*D[p][q], D[q][q]-D[p][p]);
+      const c=Math.cos(theta), s=Math.sin(theta);
+      const app=c*c*D[p][p]-2*s*c*D[p][q]+s*s*D[q][q];
+      const aqq=s*s*D[p][p]+2*s*c*D[p][q]+c*c*D[q][q];
+      D[p][p]=app; D[q][q]=aqq; D[p][q]=D[q][p]=0;
+      for(let k=0;k<n;k++) if(k!==p && k!==q){ const dkp=D[k][p], dkq=D[k][q]; D[k][p]=D[p][k]=c*dkp - s*dkq; D[k][q]=D[q][k]=s*dkp + c*dkq; }
+      for(let k=0;k<n;k++){ const vkp=V[k][p], vkq=V[k][q]; V[k][p]=c*vkp - s*vkq; V[k][q]=s*vkp + c*vkq; }
+    }
+    const vals=Array(n).fill(0).map((_,i)=>D[i][i]);
+    return {vals, vecs:V};
+  }
+
+  function sortEigen(eig){
+    const idx=[...eig.vals.keys()].sort((a,b)=> eig.vals[b]-eig.vals[a]);
+    const vals=idx.map(i=>eig.vals[i]);
+    const vecs=idx.map(i=> eig.vecs.map(row=>row[i])); // columns as eigenvectors
+    return {vals, vecs};
+  }
+
+  function dot(a,b){ let s=0; for(let i=0;i<a.length;i++) s+=a[i]*b[i]; return s; }
+
+  function computeFPCA(){
+    const {L, rows} = buildWindows();
+    els.fpWinLbl.textContent = L;
+    if(rows.length < Math.max(30, 3*L)) { // need enough windows
+      fpModel=null; els.fpca.innerHTML=''; els.fpZone.textContent='—'; els.fpErr.textContent='—';
+      return;
+    }
+    const {mu, sd} = meanStdByCol(rows);
+    const X = centerScale(rows, mu, sd);
+    const C = covariance(X);
+    const eig = sortEigen(jacobiEigen(C));
+    const V2 = [eig.vecs[0], eig.vecs[1]]; // top-2 eigenvectors (length 2L)
+    // scores = X * V2 (N x 2)
+    const scores = X.map(r=> [dot(r,V2[0]), dot(r,V2[1])]);
+    const radii = scores.map(s=> Math.hypot(s[0],s[1])).sort((a,b)=>a-b);
+    const pct = p=> radii[Math.floor(p*(radii.length-1))] || 1;
+    const thrIn = pct(0.60), thrOut = Math.max(pct(0.85), thrIn+0.1);
+    fpModel = {mu,sd,V2,thrIn,thrOut,scores,L};
+  }
+
+  function renderFPCAScatter(){
+    const svg = els.fpca; svg.innerHTML='';
+    const W=800, H=800, pad=48; const cx=(W)/2, cy=(H)/2+8;
+    // axes & grid
+    drawFPAxes(svg, W, H, pad, 3);
+
+    if(!fpModel){ return; }
+    const S = fpModel.scores; const N=S.length; if(!N){ return; }
+    const maxAbs = Math.max(fpModel.thrOut*1.2, ...S.map(s=> Math.max(Math.abs(s[0]), Math.abs(s[1]))));
+    const scaleX = v=> (v/maxAbs)*(W/2-pad);
+    const scaleY = v=> (v/maxAbs)*(H/2-pad);
+
+    // thresholds circles (inner/yellow outer)
+    svg.appendChild(circle(cx,cy, fpModel.thrIn*(W/2-pad)/maxAbs, 'none')).setAttribute('class','fp-th');
+    svg.appendChild(circle(cx,cy, fpModel.thrOut*(W/2-pad)/maxAbs, 'none')).setAttribute('class','fp-th');
+
+    // points
+    for(let i=0;i<N;i++){
+      const s=S[i]; const r=Math.hypot(s[0],s[1]);
+      let color = r<=fpModel.thrIn? '#22c55e' : (r<=fpModel.thrOut? '#facc15' : '#ff4d4f');
+      const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+      c.setAttribute('cx', cx + scaleX(s[0]));
+      c.setAttribute('cy', cy - scaleY(s[1]));
+      c.setAttribute('r', i===N-1? 5: 3);
+      c.setAttribute('fill', color);
+      c.setAttribute('opacity', i===N-1? 1: .8);
+      if(i===N-1){ c.setAttribute('stroke','#eaeaec'); c.setAttribute('stroke-width','1'); }
+      c.setAttribute('class','fp-pt');
+      svg.appendChild(c);
+    }
+
+    // latest window readout
+    const sLast = S[N-1]; const rLast = Math.hypot(sLast[0], sLast[1]);
+    const zone = rLast<=fpModel.thrIn? 'green' : (rLast<=fpModel.thrOut? 'yellow' : 'red');
+    els.fpZone.textContent = zone;
+    // reconstruction error (k=2)
+    const L=fpModel.L; const d=2*L;
+    const rows = buildWindows().rows; const w = rows[rows.length-1];
+    const wc = w.map((v,j)=> (v-fpModel.mu[j])/fpModel.sd[j]);
+    const wHat = new Array(d).fill(0);
+    for(let j=0;j<d;j++){ wHat[j] = sLast[0]*fpModel.V2[0][j] + sLast[1]*fpModel.V2[1][j]; }
+    const err = Math.sqrt(wc.reduce((s,v,i)=> s + (v - wHat[i])**2, 0)/d);
+    els.fpErr.textContent = err.toFixed(3);
+  }
+
+  function drawFPAxes(svg, W, H, pad, maxAbs){
+    const cx=(W)/2, cy=(H)/2+8;
+    svg.appendChild(line(pad, cy, W-pad, cy, 'fp-ax'));
+    svg.appendChild(line(cx, pad, cx, H-pad, 'fp-ax'));
+    // grid circles
+    const rings=4; for(let i=1;i<=rings;i++){ const r=(i/rings)*(W/2-pad); const c=document.createElementNS('http://www.w3.org/2000/svg','circle'); c.setAttribute('cx',cx); c.setAttribute('cy',cy); c.setAttribute('r',r); c.setAttribute('class','fp-grid'); c.setAttribute('fill','none'); svg.appendChild(c);}    
+    // ticks
+    for(const v of [-maxAbs,-maxAbs/2,0,maxAbs/2,maxAbs]){
+      const tx = document.createElementNS('http://www.w3.org/2000/svg','text'); tx.setAttribute('x', (W/2 + (v/maxAbs)*(W/2-pad))); tx.setAttribute('y', H-pad+14); tx.setAttribute('class','tick'); tx.setAttribute('text-anchor','middle'); tx.textContent = v.toFixed(1); svg.appendChild(tx);
+      const ty = document.createElementNS('http://www.w3.org/2000/svg','text'); ty.setAttribute('x', pad-6); ty.setAttribute('y', (H/2 - (v/maxAbs)*(H/2-pad))+8); ty.setAttribute('class','tick'); ty.setAttribute('text-anchor','end'); ty.textContent = v.toFixed(1); svg.appendChild(ty);
+    }
+    // labels
+    const lx=document.createElementNS('http://www.w3.org/2000/svg','text'); lx.setAttribute('x', W-pad); lx.setAttribute('y', cy-8); lx.setAttribute('class','axis-label'); lx.setAttribute('text-anchor','end'); lx.textContent='s1 (joint shift)'; svg.appendChild(lx);
+    const ly=document.createElementNS('http://www.w3.org/2000/svg','text'); ly.setAttribute('x', cx+6); ly.setAttribute('y', pad+12); ly.setAttribute('class','axis-label'); ly.textContent='s2 (opposition)'; svg.appendChild(ly);
+  }
 
   // init
   drawGrid(); drawThresholds(); seed(120);
